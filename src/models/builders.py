@@ -7,6 +7,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, StandardScaler
+from sklearn.svm import SVC
 from xgboost import XGBClassifier
 
 from src.data.split import FEATURES
@@ -52,6 +53,19 @@ def make_lightgbm(**params):
     )
     settings.update(params)
     return LGBMClassifier(**settings)
+
+
+def make_svm():
+    """RBF support vector machine with the same preprocessing as logistic regression.
+
+    Default C and gamma. It gives scores (decision_function), not probabilities, and it
+    is slow to train, so it is not part of all_models().
+    """
+    preprocess = make_logistic_regression().named_steps["preprocess"]
+    return Pipeline([
+        ("preprocess", preprocess),
+        ("model", SVC(kernel="rbf", C=1.0, gamma="scale", class_weight="balanced", cache_size=1000)),
+    ])
 
 
 def all_models(y_train):
