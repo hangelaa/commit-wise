@@ -1,0 +1,117 @@
+{% extends "risk/base.html" %}
+{% block title %}Predict a commit{% endblock %}
+
+{% block content %}
+<h1>Predict a new commit</h1>
+
+{% if model_error %}
+  <p class="notice">The model is not available: {{ model_error }}.
+    Run <code>notebooks/08_export_model.ipynb</code> first.</p>
+{% else %}
+  <p class="lead">
+    Enter the change metrics of a commit and the model ({{ info.model }}, trained on {{ info.trained_on }})
+    predicts how likely it is to be bug-inducing and explains why.
+  </p>
+  <p class="muted">
+    The model needs all 12 metrics. Every field starts at the median of the {{ info.training_commits }} training commits,
+    so change only the metrics you know; the others stay at a typical value.
+  </p>
+
+  <p class="examples">
+    Examples:
+    {% for e in examples %}
+      <a href="?{{ e.query }}">{{ e.name }}</a>{% if not forloop.last %} &middot; {% endif %}
+    {% endfor %}
+  </p>
+
+  <form class="predict-form" method="get">
+    <div class="form-grid">
+      {% for field in form %}
+        <div class="field{% if field.errors %} has-error{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }} <span class="mono muted">({{ field.name }})</span></label>
+          {{ field }}
+          <span class="helptext">{{ field.help_text }}</span>
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+    </div>
+    {% if form.non_field_errors %}{{ form.non_field_errors }}{% endif %}
+    <button type="submit">Predict</button>
+    <a class="reset" href="{% url 'predict' %}">Reset to typical values</a>
+  </form>
+
+  {% if result %}
+    <section class="result">
+      <h2>Prediction</h2>
+      <div class="cards">
+        <div class="card">
+          <div class="muted">Risk level</div>
+          <span class="badge {{ result.level|lower }} large">{{ result.level }}</span>
+        </div>
+        <div class="card">
+          <div class="muted">Risk score</div>
+          <div class="big">{{ result.probability|floatformat:3 }}</div>
+        </div>
+        <div class="card">
+          <div class="muted">Flagged as bug-inducing</div>
+          <div class="big small">{% if result.flagged %}Yes{% else %}No{% endif %}</div>
+          <div class="muted">threshold {{ info.high_threshold }}</div>
+        </div>
+      </div>
+
+      <p>
+        {% if result.flagged %}
+          The model <b>flags this commit as likely bug-inducing</b>: its score is at least {{ info.high_threshold }}.
+        {% else %}
+          The model <b>does not flag this commit</b>: its score is below {{ info.high_threshold }}.
+        {% endif %}
+        In the 2017 test year, <b>{{ level_bug_share|floatformat:0 }}%</b> of the commits with a {{ result.level }} level
+        were bug-inducing (overall: 27%). It is a risk estimate, not a certainty.
+      </p>
+
+      {% for warning in result.warnings %}
+        <p class="notice">{{ warning }}</p>
+      {% endfor %}
+
+      <h3>Why this score?</h3>
+      <p class="muted">The three features with the largest effect on this commit's score.</p>
+      <ul class="reasons">
+        {% for r in result.reasons %}
+          <li class="{% if r.raises %}raises{% else %}lowers{% endif %}">
+            <b>{% if r.raises %}&uarr; raises the risk{% else %}&darr; lowers the risk{% endif %}</b> &mdash; {{ r.text }}
+          </li>
+        {% endfor %}
+      </ul>
+
+      {% if result.no_lines_added %}
+        <p class="notice">
+          This commit adds no lines. In the dataset, commits that add no lines are never labeled bug-inducing,
+          so the model learned a strong "clean" effect for them. This comes from the labeling method and is not
+          proof that such a commit is safe.
+        </p>
+      {% endif %}
+
+      <h3>All feature effects</h3>
+      <p class="muted">
+        Effects are SHAP values in log-odds units (red to the right raises the score, blue to the left lowers it).
+        Together with the baseline score ({{ result.baseline|floatformat:2 }}) they add up to the commit's score.
+      </p>
+      {% with effects=result.effects %}{% include "risk/_effects.html" %}{% endwith %}
+
+      <h3>By feature group</h3>
+      <ul>
+        {% for name, total in result.groups %}
+          <li><b>{{ name }}</b>: {% if total > 0 %}+{% endif %}{{ total|floatformat:2 }}
+            ({% if total > 0 %}raises{% else %}lowers{% endif %} the risk)</li>
+        {% endfor %}
+      </ul>
+
+      <p class="muted small-print">
+        The risk score is not a calibrated probability (class weights were used in training); use it to compare commits.
+        The model uses only these 12 change metrics, not the code itself, and SHAP explains what the model uses,
+        not what causes bugs.
+      </p>
+    </section>
+  {% endif %}
+{% endif %}
+{% endblock %}

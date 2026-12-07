@@ -1,8 +1,9 @@
 # Commit risk dashboard
 
 A small Django app that shows the risk of each test-year commit (2017) and the reasons behind it.
-It does not run the model: it reads the predictions and SHAP values that were prepared in
-`notebooks/06_explainability.ipynb` and `notebooks/07_risk_levels.ipynb`.
+The list and detail pages read the predictions and SHAP values prepared in
+`notebooks/06_explainability.ipynb` and `notebooks/07_risk_levels.ipynb`. The prediction page runs the
+final LightGBM model, exported by `notebooks/08_export_model.ipynb` to `dashboard/model/`.
 
 ## Run it
 
@@ -26,3 +27,4 @@ local SQLite database (`dashboard/db.sqlite3`, not committed).
 - `/` overview: commits per risk level, risk over the months, top review priorities
 - `/commits/` list with filters (project, level, commit id), sorting and pagination
 - `/commits/<commit id>/` one commit with its risk and the feature effects (SHAP)
+- `/predict/` type in the 12 change metrics of a new commit and get a prediction from the model itself

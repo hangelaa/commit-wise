@@ -3,11 +3,28 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Min, Q
 from django.db.models.functions import TruncMonth
 from django.shortcuts import get_object_or_404, render
+from django.utils.http import urlencode
 
 from .explain import build_effects, group_effects, top_reasons
+from .forms import CommitForm
 from .models import Commit
+from .predictor import ModelNotAvailable, get_info, predict_commit
 
 LEVEL_ORDER = ["High", "Medium", "Low"]
+
+# Example commits for the prediction form (links that fill in the fields)
+EXAMPLES = [
+    {
+        "name": "Large change, little author experience here",
+        "values": {"la": 1500, "ld": 200, "nf": 25, "nd": 8, "ns": 3, "ent": 3.5, "ndev": 5,
+                   "age": 20, "nuc": 50, "aexp": 100, "arexp": 50, "asexp": 0},
+    },
+    {
+        "name": "Small change by an experienced author",
+        "values": {"la": 3, "ld": 2, "nf": 1, "nd": 1, "ns": 1, "ent": 0, "ndev": 2,
+                   "age": 60, "nuc": 30, "aexp": 3000, "arexp": 800, "asexp": 1500},
+    },
+]
 
 # What the user can sort the commit list by (query value -> database ordering)
 SORT_LABELS = {
@@ -119,3 +136,24 @@ def commit_detail(request, commit_id):
         "high_threshold": settings.HIGH_THRESHOLD,
     }
     return render(request, "risk/detail.html", context)
+
+
+def predict(request):
+    """Predict the risk of a new commit from the 12 change metrics typed into a form."""
+    try:
+        info = get_info()
+    except ModelNotAvailable as error:
+        return render(request, "risk/predict.html", {"model_error": str(error)})
+
+    form = CommitForm(request.GET or None, info=info)  # bound only when the form was submitted
+    result = predict_commit(form.cleaned_data) if form.is_valid() else None
+
+    context = {
+        "form": form,
+        "result": result,
+        "info": info,
+        "examples": [{"name": e["name"], "query": urlencode(e["values"])} for e in EXAMPLES],
+    }
+    if result:
+        context["level_bug_share"] = 100 * settings.LEVEL_BUG_SHARE[result["level"]]
+    return render(request, "risk/predict.html", context)

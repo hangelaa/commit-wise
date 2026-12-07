@@ -51,3 +51,7 @@ STATIC_URL = "static/"
 # Project-specific settings
 DATA_FILE = BASE_DIR / "data" / "commits.csv"  # written by notebooks/07_risk_levels.ipynb
 HIGH_THRESHOLD = 0.66  # decision threshold of the final model
+MODEL_DIR = BASE_DIR / "model"  # written by notebooks/08_export_model.ipynb
+
+# Share of bug-inducing commits per risk level in the 2017 test year (notebook 07, descriptive)
+LEVEL_BUG_SHARE = {"High": 0.578, "Medium": 0.226, "Low": 0.066}

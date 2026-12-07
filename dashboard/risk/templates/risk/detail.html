@@ -56,28 +56,7 @@
     Effects are SHAP values in log-odds units: red bars to the right raise the score, blue bars to the left lower it.
     Together with the model's baseline they add up to the commit's score.
   </p>
-  <div class="table-wrap">
-    <table class="effects">
-      <thead>
-        <tr><th>Feature</th><th class="num">Value</th><th class="num">Effect</th><th class="chart-col">Effect on the score</th></tr>
-      </thead>
-      <tbody>
-        {% for e in effects %}
-          <tr>
-            <td>{{ e.label }} <span class="mono muted">({{ e.feature }})</span></td>
-            <td class="num">{{ e.value|floatformat:"-2" }}</td>
-            <td class="num">{% if e.raises %}+{% endif %}{{ e.effect|floatformat:2 }}</td>
-            <td class="chart-col">
-              <div class="track">
-                <div class="center"></div>
-                <div class="bar {% if e.raises %}pos{% else %}neg{% endif %}" style="left: {{ e.left|floatformat:1 }}%; width: {{ e.width|floatformat:1 }}%"></div>
-              </div>
-            </td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  {% include "risk/_effects.html" %}
 </section>
 
 <section>
